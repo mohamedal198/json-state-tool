@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON State Tools — Analysis Report</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #161921;
+      --border: #252a35;
+      --accent: #00e5ff;
+      --accent2: #ff6b35;
+      --valid: #39d98a;
+      --invalid: #ff4d6d;
+      --text: #e8eaf0;
+      --muted: #6b7280;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      padding: 2.5rem 1.5rem;
+    }
+
+    /* ── Layout ─────────────────────────────────────────────────── */
+    .container { max-width: 1100px; margin: 0 auto; }
+
+    /* ── Header ─────────────────────────────────────────────────── */
+    header {
+      border-left: 4px solid var(--accent);
+      padding-left: 1.25rem;
+      margin-bottom: 2.5rem;
+    }
+    header .label {
+      font-family: var(--mono);
+      font-size: .7rem;
+      letter-spacing: .2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: .35rem;
+    }
+    header h1 { font-size: 2.4rem; font-weight: 800; line-height: 1.1; }
+    header p  { color: var(--muted); font-family: var(--mono); font-size: .8rem; margin-top: .4rem; }
+
+    /* ── Cards grid ─────────────────────────────────────────────── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--accent);
+    }
+    .card.valid::before  { background: var(--valid); }
+    .card.invalid::before { background: var(--invalid); }
+    .card.size::before   { background: var(--accent2); }
+
+    .card .card-label {
+      font-family: var(--mono);
+      font-size: .65rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: .5rem;
+    }
+    .card .card-value {
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .card .card-sub {
+      font-family: var(--mono);
+      font-size: .7rem;
+      color: var(--muted);
+      margin-top: .35rem;
+    }
+
+    /* ── Progress bar ───────────────────────────────────────────── */
+    .progress-wrap { margin-bottom: 2.5rem; }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: .7rem;
+      color: var(--muted);
+      margin-bottom: .4rem;
+    }
+    .progress-bar {
+      height: 10px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--valid), var(--accent));
+      transition: width .6s ease;
+    }
+
+    /* ── Section heading ────────────────────────────────────────── */
+    .section-title {
+      font-family: var(--mono);
+      font-size: .65rem;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 1rem;
+      padding-bottom: .4rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ── Key distribution table ─────────────────────────────────── */
+    .key-table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 2.5rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: .8rem;
+    }
+    thead th {
+      background: #1c2030;
+      padding: .7rem 1.1rem;
+      text-align: left;
+      font-size: .65rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(255,255,255,.03); }
+    td { padding: .6rem 1.1rem; }
+    td.key  { color: #c084fc; }
+    td.count { color: var(--accent); text-align: right; }
+    td.bar  { width: 40%; }
+
+    .bar-inner {
+      height: 6px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), #7b61ff);
+    }
+
+    /* ── File results ───────────────────────────────────────────── */
+    .file-results-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: .6rem;
+      padding: .15rem .4rem;
+      border-radius: 4px;
+      font-weight: 700;
+      letter-spacing: .05em;
+    }
+    .badge.valid   { background: rgba(57,217,138,.15); color: var(--valid); }
+    .badge.invalid { background: rgba(255,77,109,.15);  color: var(--invalid); }
+
+    td.path { color: var(--muted); word-break: break-all; }
+    td.error { color: var(--invalid); font-size: .72rem; }
+    td.size  { color: var(--accent2); text-align: right; }
+
+    footer {
+      margin-top: 3rem;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: .65rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="label">⚙ JSON State Tools</div>
+    <h1>Analysis Report</h1>
+    <p>4 files scanned &nbsp;·&nbsp; 3 valid &nbsp;·&nbsp; 1 invalid</p>
+  </header>
+
+  <!-- Stat cards -->
+  <div class="stats-grid">
+    <div class="card">
+      <div class="card-label">Total Files</div>
+      <div class="card-value">4</div>
+      <div class="card-sub">scanned</div>
+    </div>
+    <div class="card valid">
+      <div class="card-label">Valid JSON</div>
+      <div class="card-value" style="color:var(--valid)">3</div>
+      <div class="card-sub">75.0% of total</div>
+    </div>
+    <div class="card invalid">
+      <div class="card-label">Invalid JSON</div>
+      <div class="card-value" style="color:var(--invalid)">1</div>
+      <div class="card-sub">25.0% of total</div>
+    </div>
+    <div class="card size">
+      <div class="card-label">Avg File Size</div>
+      <div class="card-value" style="color:var(--accent2)">0.02</div>
+      <div class="card-sub">KB &nbsp;(23.25 bytes)</div>
+    </div>
+  </div>
+
+  <!-- Progress bar -->
+  
+  <div class="progress-wrap">
+    <div class="progress-label">
+      <span>Valid ratio</span>
+      <span>75.0%</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" style="width: 75.0%"></div>
+    </div>
+  </div>
+  
+
+  <!-- Key distribution -->
+  
+  <div class="section-title">Top Key Distribution</div>
+  <div class="key-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Key</th>
+          <th style="text-align:right">Count</th>
+          <th>Frequency</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        
+        <tr>
+          <td class="key">name</td>
+          <td class="count">3</td>
+          <td class="bar">
+            <div class="bar-inner" style="width: 100.0%"></div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td class="key">age</td>
+          <td class="count">2</td>
+          <td class="bar">
+            <div class="bar-inner" style="width: 66.7%"></div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td class="key">title</td>
+          <td class="count">1</td>
+          <td class="bar">
+            <div class="bar-inner" style="width: 33.3%"></div>
+          </td>
+        </tr>
+        
+      </tbody>
+    </table>
+  </div>
+  
+
+  <!-- File results -->
+  <div class="section-title">File Results</div>
+  <div class="file-results-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Status</th>
+          <th>Path</th>
+          <th style="text-align:right">Size (bytes)</th>
+          <th>Error</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <td>
+            
+              <span class="badge valid">VALID</span>
+            
+          </td>
+          <td class="path">/Users/user/Downloads/json_state_tools/test_data/a.json</td>
+          <td class="size">26</td>
+          <td class="error"></td>
+        </tr>
+        
+        <tr>
+          <td>
+            
+              <span class="badge valid">VALID</span>
+            
+          </td>
+          <td class="path">/Users/user/Downloads/json_state_tools/test_data/b.json</td>
+          <td class="size">29</td>
+          <td class="error"></td>
+        </tr>
+        
+        <tr>
+          <td>
+            
+              <span class="badge invalid">INVALID</span>
+            
+          </td>
+          <td class="path">/Users/user/Downloads/json_state_tools/test_data/c.json</td>
+          <td class="size">12</td>
+          <td class="error">JSONDecodeError: Expecting value (line 1)</td>
+        </tr>
+        
+        <tr>
+          <td>
+            
+              <span class="badge valid">VALID</span>
+            
+          </td>
+          <td class="path">/Users/user/Downloads/json_state_tools/test_data/d.json</td>
+          <td class="size">26</td>
+          <td class="error"></td>
+        </tr>
+        
+      </tbody>
+    </table>
+  </div>
+
+  <footer>Generated by JSON State Tools · Python 3.11 · Clean Architecture</footer>
+</div>
+</body>
+</html>
